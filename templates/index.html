@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Simulateur FDIA - capteurs d'humidité du sol</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0B1120; --bg2:#111827; --card:#172235; --card2:#1E293B; --line:#334155; --accent:#38BDF8; --accent2:#2563EB; --ink:#F1F5F9; --muted:#94A3B8; --bad:#EF4444; --warn:#F59E0B; --ok:#22C55E; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  body { font-family:"Segoe UI",Roboto,Arial,sans-serif; color:var(--ink); background:var(--bg); margin:0; line-height:1.45; }
+  header { background:var(--bg2); border-bottom:1px solid var(--line); padding:14px 28px; border-left:4px solid var(--accent); }
+  header h1 { margin:0; font-size:1.25rem; } header p { margin:4px 0 0; font-size:.85rem; color:var(--muted); }
+  main { max-width:1260px; margin:18px auto; padding:0 16px; display:grid; grid-template-columns:310px 1fr; gap:18px; align-items:start; }
+  @media (max-width:920px){ main{ grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:15px 18px; margin-bottom:14px; }
+  h2 { font-size:1rem; margin:0 0 10px; color:var(--accent); } h3 { font-size:.9rem; margin:12px 0 6px; }
+  label { display:block; font-weight:600; font-size:.84rem; margin:10px 0 3px; }
+  .hint { font-weight:400; color:var(--muted); font-size:.77rem; }
+  select, input[type=number], input[type=text] { width:100%; padding:7px 8px; background:var(--bg2); color:var(--ink); border:1px solid var(--line); border-radius:6px; font-size:.9rem; }
+  select:focus, input:focus, button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .check { display:flex; gap:8px; align-items:center; margin-top:10px; font-size:.88rem; } .check input { width:auto; }
+  button { font:inherit; cursor:pointer; transition:background .15s, border-color .15s; }
+  form button { margin-top:14px; width:100%; padding:10px; background:var(--accent2); color:#fff; border:0; border-radius:7px; font-size:1rem; }
+  form button:hover { background:#1d4ed8; }
+  form button.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); margin-top:8px; } form button.secondary:hover { background:#38bdf822; }
+  a.reset { display:block; text-align:center; margin-top:10px; font-size:.85rem; color:var(--muted); } a { color:var(--accent); }
+  table { width:100%; border-collapse:collapse; font-size:.85rem; }
+  th, td { padding:7px 8px; border-bottom:1px solid var(--line); text-align:right; vertical-align:top; }
+  th:first-child, td:first-child { text-align:left; } th { background:var(--card2); color:var(--muted); font-weight:600; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:10px; margin-bottom:8px; }
+  .kpi { background:var(--card2); border:1px solid var(--line); border-radius:7px; padding:9px; text-align:center; } .kpi b { display:block; font-size:1.25rem; } .kpi span { font-size:.74rem; color:var(--muted); }
+  .bad{color:var(--bad)} .ok{color:var(--ok)} .warn{color:var(--warn)}
+  img { max-width:100%; border:1px solid var(--line); border-radius:6px; }
+  .note { font-size:.8rem; color:var(--muted); } #busy { display:none; margin-top:10px; font-size:.85rem; color:var(--muted); }
+  .form-error { margin:0 0 12px; padding:9px 10px; border:1px solid #ef444466; border-left:4px solid var(--bad); border-radius:6px; background:#ef44441a; color:#fecaca; font-size:.85rem; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:12px; font-size:.76rem; font-weight:600; background:var(--card2); color:var(--ink); border:1px solid var(--line); }
+  .badge.danger{background:#ef444426;color:#fca5a5;border-color:#ef444466} .badge.warn{background:#f59e0b26;color:#fcd34d;border-color:#f59e0b66} .badge.ok{background:#22c55e22;color:#86efac;border-color:#22c55e66} .badge.info{background:#38bdf822;color:#7dd3fc;border-color:#38bdf866} .badge.muted{color:var(--muted)}
+  .verdict { display:flex; gap:14px; align-items:center; flex-wrap:wrap; } .verdict .sev { font-size:1.3rem; padding:8px 16px; border-radius:8px; }
+  .chain { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; }
+  .step { border:1px dashed var(--line); border-radius:8px; padding:9px 10px; font-size:.82rem; background:var(--bg2); color:var(--muted); }
+  .step b { display:block; font-size:.88rem; color:var(--ink); } .step.attack.reached { border:1px solid var(--bad); background:#ef44441a; color:var(--ink); } .step.defense.reached { border:1px solid var(--ok); background:#22c55e17; color:var(--ink); }
+  .tags span { display:inline-block; margin:2px 4px 2px 0; padding:2px 8px; border:1px solid var(--line); border-radius:10px; font-size:.78rem; }
+  .pb-top { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px; } .pb-clock { font-size:1.15rem; font-weight:700; min-width:150px; }
+  .pb-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+  .sensor { border:1px solid #22c55e66; background:#22c55e10; border-radius:8px; padding:9px 11px; font-size:.84rem; } .sensor.fake { border-color:var(--bad); background:#ef44441a; } .sensor .v { font-size:1.15rem; font-weight:700; }
+  .bar { position:relative; height:12px; background:var(--bg2); border:1px solid var(--line); border-radius:6px; overflow:hidden; margin:5px 0; }
+  .bar i { position:absolute; left:0; top:0; bottom:0; background:var(--accent); } .bar i.low{background:var(--bad)} .bar i.high{background:var(--warn)} .bar u { position:absolute; top:0; bottom:0; width:2px; background:#f1f5f988; }
+  .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; margin-top:10px; } .col { background:var(--card2); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-size:.85rem; } .col p { margin:6px 0 0; }
+  .valve { display:inline-block; padding:1px 10px; border-radius:10px; font-weight:600; background:var(--bg2); border:1px solid var(--line); } .valve.open { background:#38bdf826; color:var(--accent); border-color:var(--accent); }
+  canvas { width:100%; height:200px; display:block; margin-top:10px; background:#0F1A2B; border:1px solid var(--line); border-radius:6px; }
+  .log { max-height:150px; overflow:auto; background:#060b16; color:#a5f3fc; border:1px solid var(--line); border-radius:6px; padding:8px 10px; font:12px/1.5 Consolas,monospace; margin-top:10px; }
+  .ctl, .mini { padding:6px 12px; border:1px solid var(--accent); background:transparent; color:var(--accent); border-radius:6px; } .ctl:hover, .mini:hover { background:#38bdf822; } .ctl.main { background:var(--accent2); border-color:var(--accent2); color:#fff; } .mini { padding:2px 9px; }
+  input[type=range]{ flex:1; min-width:160px; accent-color:var(--accent); } ul.adv { margin:6px 0 0; padding-left:20px; font-size:.88rem; } details summary { cursor:pointer; font-weight:600; color:var(--accent); } details p { font-size:.82rem; color:var(--muted); margin:6px 0; }
+  .path { display:flex; flex-wrap:wrap; gap:6px; align-items:stretch; margin:8px 0; } .pnode { flex:1; min-width:140px; border:1px dashed var(--line); border-radius:8px; padding:9px 10px; font-size:.82rem; background:var(--bg2); color:var(--muted); }
+  .pnode b { display:block; color:var(--ink); font-size:.88rem; } .pnode.hit { border:1px solid var(--bad); background:#ef44441a; color:var(--ink); } .pnode.assumed { border:1px dashed var(--warn); background:#f59e0b12; color:var(--ink); } .pnode.last { box-shadow:0 0 0 2px var(--warn); }
+  .parr { align-self:center; color:var(--bad); } .stopbox { border-left:4px solid var(--warn); background:#f59e0b14; padding:8px 12px; border-radius:6px; font-size:.88rem; margin:8px 0; }
+  .race.win { border-left-color:var(--bad); background:#ef44441a; } .race.lose { border-left-color:var(--ok); background:#22c55e14; }
+  ol.steps { list-style:none; margin:10px 0 0; padding:0; } ol.steps li { border-top:1px solid var(--line); padding:8px 0; font-size:.88rem; } ol.steps li b { color:var(--accent); } ol.steps li p { margin:4px 0 0; color:var(--muted); font-size:.82rem; }
+  .node.hit { border-color:var(--bad); background:#ef44441a; } .node.lastnode { box-shadow:0 0 0 2px var(--warn); }
+  .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:stretch; } .node { flex:1; min-width:130px; background:var(--card2); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:.82rem; } .node b { display:block; } .arr { align-self:center; color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <p id="backlink" style="margin:0 0 6px"><a href="/" target="_top" style="color:inherit">← Retour à l'accueil (article, guide)</a></p>
+  <h1>Simulateur FDIA : injection de fausses données sur capteurs d'humidité</h1>
+  <p>Irrigation intelligente en boucle fermée | rejeu de l'attaque pas à pas | détection et mitigation</p>
+</header>
+<main>
+<section>
+  <form class="card" method="post" action="/simulate" onsubmit="document.getElementById('busy').style.display='block'">
+    <h2>Scenario Configuration</h2>
+    {% if error %}<div class="form-error" role="alert"><b>Entrée invalide :</b> {{error}}</div>{% endif %}
+    <label>Type d'attaque</label>
+    <select name="kind" id="kind">{% for k in kinds %}<option value="{{k}}" {{'selected' if p.kind==k}}>{{ {'bias':'bias : biais constant','drift':'drift : dérive lente','noise':'noise : bruit injecté','replay':'replay : rejeu'}[k] }}</option>{% endfor %}</select>
+    <label>Objectif de l'attaquant <span class="hint">(uniquement bias / drift)</span></label>
+    <select name="goal" id="goal">{% for k,v in goals.items() %}<option value="{{k}}" {{'selected' if p.goal==k}}>{{v}}</option>{% endfor %}</select>
+    <p class="note" id="goalNote" aria-live="polite">Assécher / Inonder : l'attaquant écoute d'abord le trafic, puis choisit lui-même le décalage, la direction et les capteurs. Intensité, magnitude, capteurs et direction sont alors ignorés. Assécher demande environ 3 jours d'attaque (≥ 72 h).</p>
+    <div class="row">
+      <div><label>Intensité</label>
+        <select name="level">{% for i in range(4) %}<option value="{{i+1}}" {{'selected' if p.level|string==(i+1)|string}}>{{level_names[i]}}</option>{% endfor %}</select></div>
+      <div><label>Magnitude <span class="hint">(option)</span></label><input type="text" name="magnitude" value="{{p.magnitude}}" placeholder="ex. 4.0"></div>
+    </div>
+    <p class="note">Niveaux : biais 1,5/3/5/8 %, dérive 0,003/0,006/0,012/0,025 %/pas, bruit 0,5/1/2/4 %, rejeu 1 à 4 jours. Une magnitude libre utilise l'unité du type choisi.</p>
+    <label>Capteurs ciblés</label>
+    <select name="targets">{% for k,v in [('auto','auto (selon la case ci-dessous)'),('1','S1'),('2','S2'),('3','S3'),('12','S1 + S2'),('13','S1 + S3'),('23','S2 + S3'),('all','S1 + S2 + S3')] %}<option value="{{k}}" {{'selected' if p.targets==k}}>{{v}}</option>{% endfor %}</select>
+    <label>Direction <span class="hint">(biais et dérive)</span></label>
+    <select name="direction"><option value="+" {{'selected' if p.direction=='+'}}>+ : valeur transmise plus haute</option><option value="-" {{'selected' if p.direction=='-'}}>- : valeur transmise plus basse</option></select>
+    <div class="check"><input type="checkbox" id="coordinated" name="coordinated" {{'checked' if p.coordinated}}><label for="coordinated" style="margin:0">Tous les capteurs <span class="hint">(seulement si cible = auto ; sinon un capteur tiré au hasard)</span></label></div>
+    <div class="row">
+      <div><label>Début (jour) <span class="hint">3 à 14 (phase d'observation avant l'attaque)</span></label><input type="number" name="onset_day" min="3" max="14" step="0.5" value="{{p.onset_day}}"></div>
+      <div><label>Durée (heures)</label><input type="number" name="duration_h" min="3" max="96" step="1" value="{{p.duration_h}}"></div>
+    </div>
+    <h2 style="margin-top:18px">Security Monitoring</h2>
+    <label>Détecteur</label>
+    <select name="detector">{% for k,v in detectors.items() %}<option value="{{k}}" {{'selected' if p.detector==k}}>{{v}}</option>{% endfor %}</select>
+    <div class="row">
+      <div><label>Fenêtre W <span class="hint">(pas de 10 min)</span></label>
+        <select name="W">{% for w in ['6','12','36'] %}<option value="{{w}}" {{'selected' if p.W==w}}>{{w}}</option>{% endfor %}</select></div>
+      <div><label>Entraînement</label>
+        <select name="quality"><option value="fast" {{'selected' if p.quality=='fast'}}>rapide</option><option value="standard" {{'selected' if p.quality=='standard'}}>standard</option></select></div>
+    </div>
+    <div class="check"><input type="checkbox" id="mitigation" name="mitigation" {{'checked' if p.mitigation}}><label for="mitigation" style="margin:0">Mitigation <span class="hint">(expérimental ; RF / règles)</span></label></div>
+    <p class="note">Expérimental : la mitigation n'aide que contre un biais coordonné soutenu et peut aggraver les attaques sur un seul capteur ou le bruit.</p>
+    <label>Graine aléatoire</label>
+    <input type="number" name="seed" min="0" max="999999999" value="{{p.seed}}">
+    <button type="submit">Lancer la simulation</button>
+    <button type="submit" formaction="/export" class="secondary">Télécharger les résultats (CSV)</button>
+    <button type="submit" formaction="/report" class="secondary">Télécharger le rapport d'incident (.md)</button>
+    <a class="reset" href="/simulateur">Réinitialiser</a>
+    <div id="busy">Simulation en cours... le premier lancement entraîne le détecteur (quelques secondes, ensuite mis en cache).</div>
+  </form>
+  <div class="card"><details><summary>Comprendre les notions</summary>
+    <p><b>Bias</b> : décalage constant ajouté à la mesure. <b>Drift</b> : décalage qui grandit lentement. <b>Noise</b> : bruit aléatoire injecté. <b>Replay</b> : on rejoue des mesures passées.</p>
+    <p><b>Mesure réelle</b> : ce que le capteur mesure. <b>Mesure falsifiée</b> : ce que le contrôleur reçoit après l'attaque. Le sol, lui, ne change pas à cause de l'injection.</p>
+    <p>Le contrôleur décide d'après la mesure reçue : si elle est fausse, la vanne s'ouvre ou se ferme à tort. Le détecteur alarme quand les mesures deviennent incohérentes (capteurs entre eux, évolution, vanne, heure).</p></details></div>
+  <div class="card note"><b>Lecture.</b> Les métriques de détection sont calculées sur chaque pas de 10 minutes (attaque = classe positive). T<sub>det</sub> est le délai entre le début de l'attaque et la première alarme. L'impact compare les runs attaqués à un run sain avec la même météo.</div>
+</section>
+
+<section>
+{% if not res %}
+  <div class="card">
+    <h2>Bienvenue</h2>
+    <p>Choisissez une attaque et un détecteur à gauche puis lancez la simulation. Vous obtiendrez le <b>récit complet de l'attaque</b> comme dans un rapport d'incident : le modèle de l'attaquant, la chaîne d'attaque, un <b>rejeu animé</b> où l'on voit chaque capteur être falsifié, la réaction de la vanne, l'alarme, et l'impact réel sur le champ.</p>
+    <p class="note">API : <code>POST /api/simulate</code> avec un JSON comme <code>{"kind":"bias","level":3,"coordinated":true,"detector":"rf"}</code>.</p>
+  </div>
+{% else %}
+  {% set inc = res.inc %}
+  <div class="card">
+    <div class="verdict">
+      <span class="sev badge {{inc.severity.cls}}">Sévérité {{inc.severity.label}}</span>
+      <div><b>{{inc.summary}}</b><br><span class="note">{{res.attack}} | {{res.detector}} (seuil d'alarme {{res.threshold}})</span></div>
+    </div>
+    <div class="tags">{% for lbl,ok in [('Injection réussie',inc.verdicts.injection),('Contrôleur trompé',inc.verdicts.deceived),('Décision modifiée',inc.verdicts.decision),('Impact physique constaté',inc.verdicts.impact),('Détectée par le système',inc.verdicts.detected)] %}<span class="badge {{ 'danger' if ok and loop.index<5 else ('ok' if ok else 'muted') }}">{{lbl}} : {{'oui' if ok else 'non'}}</span>{% endfor %}</div>
+    {% if res.mit_note %}<p class="note warn">{{res.mit_note}}</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Parcours de l'attaque : jusqu'où est-elle arrivée ?</h2>
+    <div class="path">
+      {% for st in inc.path.chain if st.kind=='attack' %}{% if not loop.first %}<span class="parr">→</span>{% endif %}
+      <div class="pnode {{'assumed' if st.assumed else ('hit' if st.reached else '')}} {{'last' if loop.index0==inc.path.stop.index and not st.assumed else ''}}"><b>{{loop.index}}. {{st.name}}</b>{{st.desc}}<br>
+        {% if st.assumed %}<span class="badge warn">hypothèse</span>{% elif st.reached %}<span class="badge danger">atteint{% if st.clock %} : {{st.clock}}{% endif %}</span>{% else %}<span class="badge muted">non atteint</span>{% endif %}
+        {% if loop.index0==inc.path.stop.index and not st.assumed %}<br><span class="badge warn">dernier point atteint</span>{% endif %}</div>{% endfor %}
+    </div>
+    <div class="stopbox"><b>{{ 'Parcours complet.' if inc.path.stop.reached_end else 'Arrêtée après : ' ~ inc.path.stop.name ~ '.' }}</b> {{inc.path.stop.why}}</div>
+    <div class="stopbox race {{'lose' if inc.path.race.detected_first else 'win'}}"><b>Course attaquant / détecteur.</b> {{inc.path.race.text}}</div>
+    {% for st in inc.path.chain if st.kind=='defense' %}<span class="badge {{'ok' if st.reached else 'muted'}}">{{st.name}} : {{ 'non activée' if st.na else ('réussie' if st.reached else 'échec') }}{% if st.clock %} ({{st.clock}}){% endif %}</span> {% endfor %}
+    {% if inc.severity.note %}<p class="note">{{inc.severity.note}}</p>{% endif %}
+    <h3>Vue de l'attaquant : comment il procède</h3>
+    <ol class="steps">{% for st in inc.attacker.steps %}<li><b>{{st.phase}}</b> {{st.text}}{% for l in st.lines %}<p>{{l}}</p>{% endfor %}</li>{% endfor %}</ol>
+    <p class="note">Hypothèses du modèle : l'attaquant est déjà sur la liaison capteurs → contrôleur (accès non simulé), voit les mesures transmises et les ordres de la vanne, ne voit ni l'humidité réelle ni le détecteur, sait que le contrôleur fait la moyenne des capteurs. Le résultat de son plan est toujours calculé par la simulation.</p>
+  </div>
+
+  <div class="card">
+    <h2>Avant / pendant / après</h2>
+    <p class="note">Capteur → falsification → contrôleur → décision → conséquence physique → détection → mitigation.</p>
+    <div class="cols">
+      <div class="col"><span class="badge ok">1. Fonctionnement normal</span><p>Capteurs sains, mesures cohérentes : la vanne suit l'humidité reçue ({{res.out.irrigation[0].irrigations}} irrigations, {{res.out.irrigation[0].water_l}} L sur la référence saine).</p></div>
+      <div class="col"><span class="badge danger">2. Attaque FDIA</span><p>{{inc.story.label}} sur {{inc.targets}}. Impact calculé : {{'%+d'|format(inc.impact.delta_v)}} L d'eau, {{inc.impact.stress_h}} h de stress, {{inc.impact.waste_h}} h de sur-humidité.{% if inc.impact.stress_h==0 and inc.impact.waste_h==0 and inc.impact.delta_v|abs<100 %} Impact physique non significatif dans ces conditions.{% endif %}</p></div>
+      <div class="col"><span class="badge {{'ok' if inc.detection.detected else 'danger'}}">3. Détection et défense</span><p>{% if inc.detection.detected %}Première alarme {{inc.detection.tdet_min}} min après le début.{% else %}Attaque non détectée par ce détecteur.{% endif %} Mitigation : {{res.mit_status}}.{% if inc.mitigation %} {{inc.mitigation.text}}{% endif %}</p></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Scenario description</h2>
+    <p><b>{{inc.story.label}}</b> sur {{inc.targets}}{{ ' (attaque coordonnée)' if inc.coordinated else ' (un seul capteur compromis)' }}.</p>
+    <p><b>Méthode.</b> {{inc.story.how}}</p>
+    <p><b>Effet recherché.</b> {{inc.story.why}}</p>
+    <div class="tags"><span class="note" style="border:0">Techniques MITRE ATT&amp;CK for ICS (correspondance indicative) :</span>{% for c,n in inc.story.mitre %}<span>{{c}} {{n}}</span>{% endfor %}</div>
+  </div>
+  </div>
+
+  <div class="card">
+    <h2>Physical Process Monitoring <span class="hint">(rejeu pas à pas)</span></h2>
+    <div class="pb-top">
+      <button type="button" class="ctl main" id="pbPlay">▶ Lecture</button>
+      <select id="pbSpeed" class="ctl" style="width:auto"><option value="1">x1</option><option value="2">x2</option><option value="3" selected>x3</option></select>
+      <span class="pb-clock" id="pbClock"></span><span class="badge" id="pbPhase"></span><span class="badge" id="pbAlarm"></span><span class="badge muted" id="pbScore"></span>
+    </div>
+    <div class="pb-top">
+      <input type="range" id="pbSlider" min="0" value="0">
+      <button type="button" class="ctl" data-go="onset">Début de l'attaque</button>
+      <button type="button" class="ctl" data-go="alarm">Première alarme</button>
+      <button type="button" class="ctl" data-go="end">Fin de l'attaque</button>
+    </div>
+    <h3>System Overview</h3><div class="flow" id="pbFlow"></div>
+    <p class="note">Cadre orange = dernier point atteint par l'attaque. Rouge = maillon perturbé à l'instant affiché. La transmission est modélisée comme le point où la donnée peut être falsifiée (pas de latence ni de protocole simulés). Le modèle n'a qu'une vanne d'irrigation, sans pompe séparée.</p>
+    <h3>Sensor Network</h3>
+    <div class="pb-grid" id="pbSensors"></div>
+    <div class="cols">
+      <div class="col" id="pbNorm"></div>
+      <div class="col" id="pbPlain"></div>
+      <div class="col" id="pbMit"></div>
+    </div>
+    <p class="note">« Décision » = zone de seuil du contrôleur (ouvrir sous le seuil bas, fermer au-dessus du seuil haut, sinon la vanne garde son état).</p>
+    <canvas id="pbCanvas" height="190"></canvas>
+    <p class="note">Gris clair : humidité réelle | rouge : entrée du contrôleur (mesure transmise) | vert pointillé : trajectoire saine | bleu : avec mitigation | zone rouge : attaque | zone orange : alarme.</p>
+    <div class="log" id="pbLog"></div>
+  </div>
+
+  <div class="card">
+    <h2>Incident Timeline</h2>
+    <table>
+      <tr><th>Moment</th><th>Phase</th><th style="text-align:left">Événement</th><th></th></tr>
+      {% for e in inc.events %}<tr><td style="white-space:nowrap">{{e.clock}}</td><td><span class="badge {{e.level}}">{{e.phase}}</span></td><td style="text-align:left"><b>{{e.title}}</b><br><span class="note">{{e.detail}}</span></td><td><button type="button" class="mini" data-t="{{e.t}}" title="Voir dans le rejeu">▶</button></td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Impact sur le champ</h2>
+    <div class="kpis">
+      <div class="kpi"><b class="{{'bad' if inc.impact.stress_h>0 else 'ok'}}">{{inc.impact.stress_h}} h</b><span>stress hydrique en plus</span></div>
+      <div class="kpi"><b class="{{'warn' if inc.impact.waste_h>0 else 'ok'}}">{{inc.impact.waste_h}} h</b><span>sol détrempé en plus</span></div>
+      <div class="kpi"><b>{{'%+d'|format(inc.impact.delta_v)}} L</b><span>eau vs run sain</span></div>
+      <div class="kpi"><b>{{inc.impact.water_l}} L</b><span>eau totale (attaque)</span></div>
+    </div>
+    <p class="note">Statut de la mitigation : <span class="badge {{ 'ok' if res.mit_status=='active' else 'muted' }}">{{res.mit_status}}</span> (compatible RF et règles uniquement).</p>
+    {% if inc.mitigation %}<p class="note"><b>Résultat.</b> {{inc.mitigation.text}}</p>{% endif %}
+    <img src="data:image/png;base64,{{res.imgs.compare}}" alt="comparaison des runs">
+    <table style="margin-top:10px">
+      <tr><th>Run</th><th>Eau (L)</th><th>&Delta;V vs sain (L)</th><th>Irrigations</th><th>Stress (h)</th><th>Sur-humidité (h)</th><th>|erreur humidité| moy. (%)</th></tr>
+      {% for r in res.out.irrigation %}<tr><td>{{r.name}}</td><td>{{r.water_l}}</td><td>{{'%+d'|format(r.delta_v)}}</td><td>{{r.irrigations}}</td><td>{{r.stress_h}}</td><td>{{r.waste_h}}</td><td>{{r.err}}</td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Data Integrity Monitoring</h2>
+    <div class="kpis">
+      <div class="kpi"><b class="{{'ok' if res.out.event.detected else 'bad'}}">{{'Oui' if res.out.event.detected else 'Non'}}</b><span>attaque détectée</span></div>
+      <div class="kpi"><b>{{ ('%.0f min'|format(res.out.event.tdet_min)) if res.out.event.tdet_min is not none else '-' }}</b><span>délai de détection</span></div>
+      <div class="kpi"><b>{{'%.2f'|format(res.out.sample.recall)}}</b><span>rappel</span></div>
+      <div class="kpi"><b>{{'%.2f'|format(res.out.sample.precision)}}</b><span>précision</span></div>
+      <div class="kpi"><b>{{'%.2f'|format(res.out.sample.f1)}}</b><span>F1</span></div>
+      <div class="kpi"><b>{{'%.3f'|format(res.out.sample.fpr)}}</b><span>taux de faux positifs</span></div>
+    </div>
+    <table>
+      <tr><th>Pas de 10 min</th><th>VP</th><th>FP</th><th>VN</th><th>FN</th><th>Exactitude</th><th>Rafales de fausses alarmes / jour</th></tr>
+      <tr><td>sortie du détecteur</td><td>{{res.out.sample.tp}}</td><td>{{res.out.sample.fp}}</td><td>{{res.out.sample.tn}}</td><td>{{res.out.sample.fn}}</td><td>{{'%.3f'|format(res.out.sample.accuracy)}}</td><td>{{res.out.event.false_alarm_bursts_per_day}}</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Recommandations de défense</h2>
+    <ul class="adv">{% for a in inc.story.advice %}<li>{{a}}</li>{% endfor %}
+      {% if not inc.detection.detected %}<li>Ce détecteur n'a pas vu l'attaque : essayer le Random Forest ou une fenêtre W plus grande.</li>{% endif %}
+      {% if inc.detection.false_alarm_bursts>0 %}<li>{{inc.detection.false_alarm_bursts}} rafale(s) de fausses alarmes hors attaque : prévoir une validation humaine avant action automatique.</li>{% endif %}
+    </ul>
+  </div>
+
+  <div class="card">
+    <details><summary>Graphes détaillés</summary>
+      <img src="data:image/png;base64,{{res.imgs.timeline}}" alt="chronologie">
+      {% if res.imgs.timeline_mit %}<p class="note">Même attaque avec mitigation active :</p><img src="data:image/png;base64,{{res.imgs.timeline_mit}}" alt="chronologie avec mitigation">{% endif %}
+      {% if res.imgs.importance %}<p></p><img src="data:image/png;base64,{{res.imgs.importance}}" alt="importance des variables">{% endif %}
+    </details>
+  </div>
+
+<script>
+(function(){
+const D = {{ res.pb|tojson }}, EV = {{ res.inc.events|tojson }};
+const n = D.theta.length, K = D.K, HAS_M = !!D.mtheta;
+const $ = id => document.getElementById(id);
+let i = Math.min(n-1, Math.max(0, D.onset - D.lo + 6)), timer = null;
+const clk = t => { const m=(t%144)*10; return 'Jour '+Math.floor(t/144)+' '+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
+const bar = v => '<div class="bar"><i class="'+(v<D.stress?'low':(v>D.waste?'high':''))+'" style="width:'+Math.min(100,Math.max(0,v/40*100))+'%"></i><u style="left:'+(D.low/40*100)+'%"></u><u style="left:'+(D.high/40*100)+'%"></u></div>';
+const valve = o => '<span class="valve '+(o?'open':'')+'">'+(o?'OUVERTE':'fermée')+'</span>';
+$('pbSlider').max = n-1;
+const cv = $('pbCanvas'), cx = cv.getContext('2d');
+function draw(){
+  const dpr = window.devicePixelRatio||1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w*dpr; cv.height = h*dpr; cx.setTransform(dpr,0,0,dpr,0,0); cx.clearRect(0,0,w,h);
+  const lo=8, hi=44, X = k => k/(n-1)*(w-8)+4, Y = v => h-6-(v-lo)/(hi-lo)*(h-12);
+  cx.fillStyle='rgba(239,68,68,.18)'; cx.fillRect(X(D.onset-D.lo), 0, X(D.end-D.lo)-X(D.onset-D.lo), h);
+  cx.fillStyle='rgba(243,156,18,.28)';
+  for(let k=0;k<n;k++){ if(D.alarm[k]) cx.fillRect(X(k), 0, Math.max(1,w/n), 10); }
+  cx.strokeStyle='rgba(56,189,248,.5)'; cx.setLineDash([3,3]);
+  [D.low,D.high].forEach(v=>{ cx.beginPath(); cx.moveTo(0,Y(v)); cx.lineTo(w,Y(v)); cx.stroke(); }); cx.setLineDash([]);
+  const line=(a,c,dash)=>{ cx.beginPath(); cx.strokeStyle=c; cx.lineWidth=1.4; cx.setLineDash(dash||[]); a.forEach((v,k)=>k?cx.lineTo(X(k),Y(v)):cx.moveTo(X(k),Y(v))); cx.stroke(); cx.setLineDash([]); };
+  line(D.ref_theta,'#22C55E',[4,3]); line(D.theta,'#CBD5E1'); line(D.ctrl,'#EF4444'); if(HAS_M) line(D.mtheta,'#38BDF8');
+  cx.font='11px sans-serif'; cx.fillStyle='#EF4444'; cx.fillText('début', X(D.onset-D.lo)+3, 24); cx.fillStyle='#F59E0B'; cx.fillText('fin', X(D.end-D.lo)+3, 24); const fa=D.alarm.indexOf(1); if(fa>=0){ cx.fillStyle='#FBBF24'; cx.fillText('1ère alarme', X(fa)+3, 38); }
+  cx.strokeStyle='#F1F5F9'; cx.lineWidth=1.5; cx.beginPath(); cx.moveTo(X(i),0); cx.lineTo(X(i),h); cx.stroke();
+}
+function render(){
+  const t = D.lo+i; $('pbSlider').value = i; $('pbClock').textContent = clk(t);
+  const atk = D.label[i]===1, al = D.alarm[i]===1, ph = $('pbPhase');
+  ph.textContent = atk ? 'ATTAQUE EN COURS' : (t>=D.end ? 'Après l’attaque' : 'Fonctionnement normal');
+  ph.className = 'badge '+(atk?'danger':(t>=D.end?'info':'ok'));
+  $('pbAlarm').textContent = al ? 'ALARME DU DÉTECTEUR' : 'Aucune alarme'; $('pbAlarm').className = 'badge '+(al?'warn':'muted'); $('pbScore').textContent = 'score '+D.score[i].toFixed(2)+' / seuil '+D.thr;
+  const zone=v=>v<D.low?'ouvrir la vanne':(v>=D.high?'fermer la vanne':'maintenir (hystérésis)');
+  let hm=0, tm=0; for(let k=0;k<K;k++){ hm+=D.honest[k][i]/K; tm+=D.recv[k][i]/K; }
+  const fakeAny = atk && D.targets.some(k=>Math.abs(D.recv[k][i]-D.honest[k][i])>0.01);
+  let s=''; for(let k=0;k<K;k++){
+    const hv=D.honest[k][i], rv=D.recv[k][i], d=rv-hv, fake=atk&&D.targets.indexOf(k)>=0&&Math.abs(d)>0.01, rs=D.resid[k][i], sus=Math.abs(rs)>D.rthr[k];
+    s+='<div class="sensor '+(fake?'fake':'')+'"><b>Capteur S'+(k+1)+'</b> <span class="badge '+(fake?'danger':'ok')+'">'+(fake?'COMPROMIS':'sain')+'</span><br>Real Measurement : '+D.theta[i].toFixed(2)+' %<br>Sensor Reading : '+hv.toFixed(2)+' %<br><span class="v">Transmitted Value : '+rv.toFixed(2)+' %</span>'+(fake?'<br><span class="bad">écart injecté : '+(d>=0?'+':'')+d.toFixed(2)+' points</span>':'')+'<br><span class="note">intégrité inter-capteurs : '+(rs>=0?'+':'')+rs.toFixed(2)+' (seuil ±'+D.rthr[k].toFixed(2)+') '+(sus?'<b class="warn">suspect</b>':'')+'</span></div>';
+  }
+  $('pbSensors').innerHTML = s;
+  const PN = {{ res.inc.path.nodes|tojson }}, STOPI = {{ res.inc.path.stop.index }};
+  const nd=(t,v,x,hit,last)=>'<div class="node'+(hit?' hit':'')+(last?' lastnode':'')+'"><span class="note">'+t+'</span><b>'+v+'</b>'+(x||'')+'</div>', ar='<span class="arr">→</span>';
+  const dTheta = Math.abs(D.theta[i]-D.ref_theta[i]), dCtrl = Math.abs(D.ctrl[i]-hm), dValve = D.valve[i]!==D.ref_valve[i];
+  const mk = (live, liveTxt, key) => (live ? '<span class="badge danger">'+liveTxt+'</span> ' : '<span class="badge ok">normal</span> ') + (PN[key].reached ? '<br><span class="note">attaque arrivée ici : '+PN[key].clock+'</span>' : '<br><span class="note">jamais atteint</span>');
+  const lastKey = {1:'transmission',2:'control',3:'irrigation',4:'physical'}[STOPI];
+  $('pbFlow').innerHTML = nd('Physical Environment','sol réel '+D.theta[i].toFixed(1)+' %',mk(dTheta>1,'dévié de '+dTheta.toFixed(1)+' pt','physical'),dTheta>1,lastKey==='physical')+ar+nd('Sensors','lecture moy. '+hm.toFixed(1)+' %','<span class="note">mesure honnête du capteur</span>',false,false)+ar+nd('Data Transmission','transmis moy. '+tm.toFixed(1)+' %',mk(fakeAny,'données falsifiées','transmission'),fakeAny,lastKey==='transmission')+ar+nd('Control Unit','entrée '+D.ctrl[i].toFixed(1)+' %','<span class="note">'+zone(D.ctrl[i])+'</span><br>'+mk(dCtrl>1,'trompé de '+dCtrl.toFixed(1)+' pt','control'),dCtrl>1,lastKey==='control')+ar+nd('Irrigation (vanne)',D.valve[i]?'OUVERTE':'fermée',mk(dValve,'≠ run normal','irrigation'),dValve,lastKey==='irrigation');
+  $('pbPlain').innerHTML = '<b>Compromised Operation</b><br>Humidité réelle du sol : <b>'+D.theta[i].toFixed(1)+' %</b>'+bar(D.theta[i])+'Entrée du contrôleur : <b>'+D.ctrl[i].toFixed(1)+' %</b>'+bar(D.ctrl[i])+'Décision sur mesure honnête : <b>'+zone(hm)+'</b><br>Décision sur mesure transmise : <b>'+zone(D.ctrl[i])+'</b> '+(zone(hm)!==zone(D.ctrl[i])?'<span class="badge danger">décision modifiée</span>':'<span class="badge ok">même décision</span>')+'<br>Vanne : '+valve(D.valve[i])+(D.valve[i]!==D.ref_valve[i]?' <span class="badge danger">≠ run normal</span>':'')+'<br>Alerte : '+(D.alarm[i]?'<span class="badge warn">alarme</span>':'<span class="badge muted">aucune</span>');
+  $('pbNorm').innerHTML = '<b>Normal Operation</b><br>Humidité réelle du sol : <b>'+D.ref_theta[i].toFixed(1)+' %</b>'+bar(D.ref_theta[i])+'Entrée du contrôleur : <b>'+D.rctrl[i].toFixed(1)+' %</b>'+bar(D.rctrl[i])+'Vanne : '+valve(D.ref_valve[i]);
+  $('pbMit').innerHTML = HAS_M ? '<b>Mitigated Operation</b><br>Humidité réelle du sol : <b>'+D.mtheta[i].toFixed(1)+' %</b>'+bar(D.mtheta[i])+'Entrée du contrôleur : <b>'+D.mctrl[i].toFixed(1)+' %</b>'+bar(D.mctrl[i])+'Vanne : '+valve(D.mvalve[i])+(D.mflag[i]?' <span class="badge ok">estimateur physique actif</span>':'') : '<b>Mitigation</b><br><span class="note">Non activée pour ce scénario.</span>';
+  $('pbLog').innerHTML = EV.filter(e=>e.t<=t).reverse().map(e=>'['+e.clock+'] '+e.phase.toUpperCase()+' : '+e.title).join('<br>') || 'Aucun événement pour le moment.';
+  draw();
+}
+function stop(){ if(timer){ clearInterval(timer); timer=null; } $('pbPlay').textContent='▶ Lecture'; }
+function go(t){ i = Math.min(n-1, Math.max(0, t-D.lo)); render(); }
+$('pbPlay').onclick = () => { if(timer){ stop(); return; } if(i>=n-1) i=0; $('pbPlay').textContent='⏸ Pause'; timer=setInterval(()=>{ i+=Number($('pbSpeed').value); if(i>=n-1){ i=n-1; stop(); } render(); }, 60); };
+$('pbSlider').oninput = e => { stop(); i = Number(e.target.value); render(); };
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { stop(); const w=b.dataset.go; if(w==='onset') go(D.onset-6); else if(w==='end') go(D.end); else { const k=D.alarm.indexOf(1); k>=0 ? go(D.lo+k) : go(D.onset); } });
+document.querySelectorAll('.mini[data-t]').forEach(b => b.onclick = () => { stop(); go(Number(b.dataset.t)); $('pbCanvas').scrollIntoView({behavior:'smooth', block:'center'}); });
+window.addEventListener('resize', draw); render();
+})();
+</script>
+{% endif %}
+
+</section>
+</main>
+<script>
+(function(){
+  const g = document.getElementById('goal'), k = document.getElementById('kind'), note = document.getElementById('goalNote'); if(!g || !k) return;
+  const names = ['level','magnitude','targets','direction','coordinated'];
+  const directed = () => k.value==='bias' || k.value==='drift';
+  function sync(){
+    const canSetGoal = directed();
+    [...g.options].forEach(o => { o.disabled = !canSetGoal && o.value !== 'manual'; });
+    if(!canSetGoal && g.value !== 'manual') g.value = 'manual';
+    const manual = g.value==='manual';
+    names.forEach(n => { const el = document.querySelector('[name='+n+']'); if(el) el.disabled = !manual; });
+    note.textContent = canSetGoal
+      ? 'Assécher / Inonder : l’attaquant écoute d’abord le trafic, puis choisit lui-même le décalage, la direction et les capteurs. Intensité, magnitude, capteurs et direction sont alors ignorés. Assécher demande environ 3 jours d’attaque (≥ 72 h).'
+      : 'Noise et replay se règlent en mode Manuel : leur effet est aléatoire ou dépend de mesures passées, il ne permet donc pas de garantir « Assécher » ou « Inonder ».';
+  }
+  k.addEventListener('change', sync); g.addEventListener('change', sync); sync();
+})();
+</script>
+<script>if (window.self !== window.top) { var b = document.getElementById("backlink"); if (b) b.style.display = "none"; }</script>
+</body>
+</html>

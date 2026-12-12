@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capteurs d'humidité du sol : quand les données mentent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ===== Palette : sol profond, eau (humidité) et rouge (attaque) ===== */
+  :root{
+    --bg:#0a1216; --bg2:#101c22; --line:#22343d;
+    --text:#e6eef1; --muted:#8fa6b0;
+    --water:#4cc9f0;   /* humidité réelle */
+    --attack:#ff4d5e;  /* données falsifiées */
+    --soil:#5b3a29;
+    --ok:#7ee0a3;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--text);font-family:"Instrument Sans",system-ui,sans-serif;line-height:1.55}
+  h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.1}
+
+  /* ===== HERO ===== */
+  .hero{max-width:1100px;margin:0 auto;padding:56px 20px 24px}
+  .hero h1{font-size:clamp(2rem,5vw,3.6rem);font-weight:800;max-width:15ch}
+  .hero p{color:var(--muted);max-width:60ch;margin-top:14px}
+
+  /* Scène illustrée (SVG animé par le JS plus bas) */
+  .scene{margin-top:28px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:linear-gradient(#0d1b22,#0a1216 55%)}
+  .scene svg{display:block;width:100%;height:auto}
+  .readout{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+  .readout div{padding:14px 20px}
+  .readout div+div{border-left:1px solid var(--line)}
+  .readout small{color:var(--muted);display:block}
+  .readout b{font-family:Fraunces,serif;font-size:2rem}
+  #realV{color:var(--water)} #recvV{color:var(--ok);transition:color .3s}
+  #recvV.bad{color:var(--attack)}
+
+  /* animations SVG */
+  .wave{fill:none;stroke:var(--water);stroke-width:2;opacity:0;animation:wave 2.4s infinite}
+  .wave:nth-child(2){animation-delay:.8s}.wave:nth-child(3){animation-delay:1.6s}
+  @keyframes wave{0%{opacity:.8;transform:scale(.4)}100%{opacity:0;transform:scale(1.4)}}
+  .wave{transform-box:fill-box;transform-origin:center}
+  .drop{animation:fall 3.2s linear infinite;fill:var(--water);opacity:.7}
+  @keyframes fall{0%{transform:translateY(-30px);opacity:0}15%{opacity:.8}100%{transform:translateY(190px);opacity:0}}
+
+  /* ===== 3 CARTES ===== */
+  .cards{max-width:1100px;margin:0 auto;padding:24px 20px 72px;display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .card{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px}
+  .card h3{font-size:1.4rem}
+  .card p{color:var(--muted);flex:1}
+  .btn{display:inline-block;text-align:center;text-decoration:none;cursor:pointer;font:600 1rem "Instrument Sans",sans-serif;border:1px solid var(--water);color:var(--bg);background:var(--water);padding:11px 20px;border-radius:10px}
+  .btn.ghost{background:none;color:var(--water)}
+  .btn.danger{background:var(--attack);border-color:var(--attack);color:#fff}
+  .btn:hover{filter:brightness(1.12)}
+  .btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+  /* ===== FENÊTRE DU SIMULATEUR (le vrai simulateur s'affiche dedans) ===== */
+  dialog{margin:auto;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:14px}
+  dialog::backdrop{background:rgba(0,0,0,.75)}
+  dialog.sim{width:min(1280px,97vw);height:94vh;max-width:none;max-height:none}
+  dialog.sim[open]{display:flex;flex-direction:column;gap:10px}
+  .sim-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .sim-bar h2{font-size:1.25rem;margin-right:auto}
+  .sim-bar .btn{padding:7px 14px;font-size:.9rem}
+  #simState{color:var(--muted);font-size:.9rem}
+  #simFrame{flex:1;width:100%;min-height:0;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+  #simMsg{margin:auto;max-width:46ch;text-align:center;color:var(--muted)}
+  #simMsg b{color:var(--text)}
+  .missing-note{color:var(--attack);font-size:.85rem}
+  @media (prefers-reduced-motion:reduce){.wave,.drop{animation:none}}
+</style>
+</head>
+<body>
+
+<!-- ===================== HERO ===================== -->
+<header class="hero">
+  <h1>Le capteur dit « sec ». Le sol est pourtant humide.</h1>
+  <p>Dans une exploitation connectée, l'humidité du sol commande l'irrigation. Un attaquant qui injecte de fausses mesures peut vider un réservoir ou laisser une culture mourir de soif, sans toucher au matériel.</p>
+
+  <div class="scene">
+    <svg viewBox="0 0 1000 420" role="img" aria-label="Schéma : capteur d'humidité enterré, passerelle, attaquant qui injecte de fausses données">
+      <!-- ciel / pluie -->
+      <g id="drops"></g>
+      <!-- sol en couches -->
+      <rect x="0" y="210" width="1000" height="210" fill="#2a1d15"/>
+      <rect x="0" y="210" width="1000" height="70" fill="#3b271b"/>
+      <rect x="0" y="280" width="1000" height="70" fill="#32211a"/>
+      <!-- zone humide autour du capteur -->
+      <ellipse cx="250" cy="300" rx="150" ry="85" fill="#4cc9f0" opacity=".14"/>
+      <!-- herbe -->
+      <rect x="0" y="204" width="1000" height="8" fill="#2f6b45"/>
+      <!-- capteur enterré -->
+      <g>
+        <rect x="244" y="150" width="12" height="40" fill="#8fa6b0"/>
+        <rect x="236" y="190" width="28" height="12" rx="3" fill="#cfd9de"/>
+        <rect x="246" y="202" width="8" height="150" fill="#cfd9de"/>
+        <rect x="246" y="300" width="8" height="52" fill="#4cc9f0"/>
+        <text x="270" y="330" fill="#4cc9f0" font-size="15">capteur d'humidité</text>
+        <!-- ondes radio -->
+        <g transform="translate(250,140)">
+          <circle class="wave" r="40"/><circle class="wave" r="40"/><circle class="wave" r="40"/>
+        </g>
+      </g>
+      <!-- passerelle -->
+      <g>
+        <rect x="720" y="110" width="14" height="92" fill="#8fa6b0"/>
+        <rect x="700" y="100" width="54" height="22" rx="4" fill="#cfd9de"/>
+        <text x="690" y="85" fill="#cfd9de" font-size="15">passerelle / cloud</text>
+      </g>
+      <!-- attaquant -->
+      <g>
+        <rect x="470" y="40" width="120" height="56" rx="10" fill="#2b1217" stroke="#ff4d5e" stroke-width="2"/>
+        <text x="487" y="64" fill="#ff4d5e" font-size="15" font-weight="600">Attaquant</text>
+        <text x="487" y="84" fill="#ff9aa5" font-size="13">fausses mesures</text>
+      </g>
+      <!-- trajets des paquets -->
+      <line x1="256" y1="140" x2="700" y2="112" stroke="#22343d" stroke-dasharray="4 6"/>
+      <line x1="530" y1="96" x2="560" y2="118" stroke="#ff4d5e" stroke-dasharray="3 5"/>
+      <g id="packets"></g>
+      <!-- étiquette sol -->
+      <text x="20" y="250" fill="#8fa6b0" font-size="14">sol</text>
+    </svg>
+    <div class="readout">
+      <div><small>Humidité réelle du sol</small><b id="realV">34 %</b></div>
+      <div><small>Valeur reçue par le système</small><b id="recvV">34 %</b></div>
+    </div>
+  </div>
+</header>
+
+<!-- ===================== 3 CARTES ===================== -->
+<main class="cards">
+
+  <!-- Carte 1 : ARTICLE (PDF) -->
+  <section class="card">
+    <h3>Lire l'article</h3>
+    <p>L'article sur l'injection de fausses données dans les capteurs agricoles et leur détection par Random Forest.</p>
+    <!-- ▼▼ DÉPOSEZ VOTRE PDF ICI : mettez le fichier à côté de index.html et changez le nom dans href ▼▼ -->
+    <a class="btn" href="article.pdf" target="_blank" rel="noopener">Ouvrir l'article (PDF)</a>
+  </section>
+
+  <!-- Carte 2 : GUIDE (PDF) -->
+  <section class="card">
+    <h3>Consulter le guide</h3>
+    <p>Le guide pratique pour comprendre l'attaque, les capteurs concernés et les contre-mesures.</p>
+    <!-- ▼▼ DÉPOSEZ VOTRE PDF ICI (guide) ▼▼ -->
+    <a class="btn ghost" href="guide.pdf" target="_blank" rel="noopener">Ouvrir le guide (PDF)</a>
+  </section>
+
+  <!-- Carte 3 : SIMULATEUR -->
+  <section class="card">
+    <h3>Simuler l'attaque</h3>
+    <p>Lancez une attaque (biais, dérive, bruit, rejeu) sur un système d'irrigation simulé et voyez si le Random Forest la détecte. Rien à installer.</p>
+    <button class="btn danger" id="openSim">Simuler</button>
+  </section>
+
+</main>
+
+<!-- ===================== SIMULATEUR (vrai simulateur FDIA dans une fenêtre) ===================== -->
+<dialog id="simDialog" class="sim" aria-label="Simulateur FDIA">
+  <div class="sim-bar">
+    <h2>Simulateur FDIA</h2>
+    <span id="simState"></span>
+    <a class="btn ghost" id="simNewTab" href="#" target="_blank" rel="noopener">Plein écran</a>
+    <button class="btn ghost" id="closeSim">Fermer</button>
+  </div>
+  <iframe id="simFrame" title="Simulateur FDIA : injection de fausses données et détection par Random Forest"></iframe>
+  <p id="simMsg" hidden></p>
+</dialog>
+
+<script>
+/* ===================== 1) SCÈNE ILLUSTRÉE DU HERO ===================== */
+const NS = "http://www.w3.org/2000/svg";
+const dropsG = document.getElementById("drops");
+// gouttes de pluie qui tombent vers le sol
+for (let i = 0; i < 14; i++) {
+  const d = document.createElementNS(NS, "path");
+  const x = 120 + i * 24;
+  d.setAttribute("d", `M${x} 10 q6 12 0 18 q-6 -6 0 -18z`);
+  d.setAttribute("class", "drop");
+  d.style.animationDelay = (i * 0.23) + "s";
+  dropsG.appendChild(d);
+}
+
+const packets = document.getElementById("packets");
+const realV = document.getElementById("realV");
+const recvV = document.getElementById("recvV");
+let real = 34;
+
+// envoie un paquet de la sonde vers la passerelle (rouge si falsifié)
+function sendPacket(fake) {
+  const c = document.createElementNS(NS, "circle");
+  c.setAttribute("r", 7);
+  c.setAttribute("fill", fake ? "#ff4d5e" : "#4cc9f0");
+  packets.appendChild(c);
+  const from = fake ? {x: 530, y: 96} : {x: 256, y: 140};
+  const to = {x: 700, y: 112};
+  const t0 = performance.now(), dur = 1800;
+  (function step(t) {
+    const p = Math.min((t - t0) / dur, 1);
+    c.setAttribute("cx", from.x + (to.x - from.x) * p);
+    c.setAttribute("cy", from.y + (to.y - from.y) * p);
+    if (p < 1) requestAnimationFrame(step); else c.remove();
+  })(t0);
+}
+
+// cycle : 3 mesures normales puis 1 injection falsifiée
+let tick = 0;
+setInterval(() => {
+  real = Math.max(28, Math.min(40, real + (Math.random() - 0.5) * 3));
+  realV.textContent = Math.round(real) + " %";
+  const fake = (tick % 4 === 3);
+  sendPacket(false);
+  if (fake) setTimeout(() => sendPacket(true), 300);
+  setTimeout(() => {
+    recvV.textContent = fake ? "8 %" : Math.round(real) + " %";
+    recvV.classList.toggle("bad", fake);
+  }, 1800);
+  tick++;
+}, 2200);
+
+/* ===================== 2) SIMULATEUR : ouvre le vrai simulateur FDIA dans la fenêtre ===================== */
+// >>> COLLER ICI L'ADRESSE EN LIGNE DU SIMULATEUR (Hugging Face), entre les guillemets, ex. "https://mon-compte-fdia-simulateur.hf.space"
+// Laisser vide seulement si cette page est servie par le simulateur lui-même.
+const SIMULATOR_URL = "";
+
+const dlg = document.getElementById("simDialog");
+const frame = document.getElementById("simFrame");
+const stateEl = document.getElementById("simState");
+const msgEl = document.getElementById("simMsg");
+const newTab = document.getElementById("simNewTab");
+let slowTimer = null;
+
+const LOCAL_URL = "http://127.0.0.1:5000";       // plan B : simulateur lancé sur l'ordinateur (lancer.bat / lancer.command)
+
+async function simAddress() {
+  if (SIMULATOR_URL) return SIMULATOR_URL.replace(/\/$/, "") + "/simulateur";
+  if (location.protocol.startsWith("http")) return "/simulateur";
+  try { await fetch(LOCAL_URL + "/api/health", { mode: "no-cors" }); return LOCAL_URL + "/simulateur"; }
+  catch (e) { return null; }
+}
+
+function showMessage(html) { msgEl.innerHTML = html; msgEl.hidden = false; frame.hidden = true; }
+
+async function openSimulator() {
+  dlg.showModal();
+  stateEl.textContent = "Recherche du simulateur…";
+  const addr = await simAddress();
+  if (!addr) {
+    stateEl.textContent = "";
+    newTab.hidden = true;
+    showMessage("<b>Le simulateur n'est pas joignable.</b><br>Adresse en ligne non renseignée dans cette page (<code>SIMULATOR_URL</code>). Plan B : dans le dossier <code>code_source</code>, double-cliquez sur <b>lancer.bat</b> (Windows) ou <b>lancer.command</b> (Mac), puis cliquez de nouveau sur « Simuler ».");
+    return;
+  }
+  newTab.hidden = false; newTab.href = addr;
+  msgEl.hidden = true; frame.hidden = false;
+  if (frame.dataset.loaded) return;               // déjà chargé : on garde l'état de la simulation
+  frame.dataset.loaded = "1";
+  stateEl.textContent = "Chargement du simulateur…";
+  slowTimer = setTimeout(() => { stateEl.textContent = "Le simulateur se réveille, encore quelques secondes…"; }, 6000);
+  frame.addEventListener("load", () => { clearTimeout(slowTimer); stateEl.textContent = ""; }, { once: true });
+  frame.src = addr;
+}
+
+document.getElementById("openSim").onclick = openSimulator;
+document.getElementById("closeSim").onclick = () => dlg.close();
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });   // clic hors de la fenêtre = fermer
+
+/* ===================== 3) VÉRIFIE QUE LES PDF SONT PRÉSENTS SUR LE SERVEUR ===================== */
+if (location.protocol.startsWith("http")) {
+  document.querySelectorAll('a[href$=".pdf"]').forEach(a => {
+    fetch(a.href, { method: "HEAD" }).then(r => { if (!r.ok) throw new Error(r.status); }).catch(() => {
+      const p = document.createElement("p");
+      p.className = "missing-note";
+      p.textContent = "Fichier introuvable sur le serveur : " + a.getAttribute("href") + " (il n'a pas été envoyé avec le site).";
+      a.after(p);
+    });
+  });
+}
+</script>
+</body>
+</html>

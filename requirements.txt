@@ -1,0 +1,5 @@
+# Tested with: numpy 2.x, pandas, scikit-learn 1.x, matplotlib 3.x, flask 3.x (Python 3.12/3.13).
+numpy>=2.0,<3
+scikit-learn>=1.5,<2
+matplotlib>=3.9,<4
+flask>=3.0,<4
