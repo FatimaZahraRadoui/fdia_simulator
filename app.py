@@ -174,7 +174,9 @@ def _page(p, res=None, status=200, error=None):
 @app.route("/")
 def home():
     """Le lien envoyé au professeur : la page d'accueil (article, guide, bouton Simuler)."""
-    return redirect("/site/index.html")
+    # Réponse directe (200) : certains hébergeurs testent "/" et n'acceptent pas une redirection.
+    # Les liens article.pdf / guide.pdf de la page fonctionnent aussi depuis "/" (routes /article.pdf, /guide.pdf).
+    return send_from_directory(os.path.join(HERE, "site"), "index.html")
 
 
 @app.route("/simulateur")
@@ -343,4 +345,6 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
     warm_up()
     print(f"Simulateur FDIA sur http://127.0.0.1:{port}  (Ctrl+C pour arrêter)")
-    app.run(host="127.0.0.1", port=port, debug=False, threaded=True)
+    # Hébergeur (variable PORT définie) : écouter sur toutes les interfaces, sinon le site est injoignable.
+    host = "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1"
+    app.run(host=host, port=port, debug=False, threaded=True)
